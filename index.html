@@ -2941,16 +2941,9 @@ function pdRenderPresenze(){
   let sett=weekKey(giorno);
 
   /* Cerco le lezioni pianificate per questo giorno */
+  /* Solo le lezioni pianificate per QUESTA settimana: niente ripiego su settimane vecchie
+     (altrimenti la docente vede lezioni di planning passati che non esistono più) */
   let lezioniOggi=pdPlanning.filter(a=>a.giorno===nomeGiorno&&a.settimana===sett);
-
-  /* Se non c'è planning per questa settimana, provo con il più recente */
-  if(!lezioniOggi.length){
-    const settimane=[...new Set(pdPlanning.map(a=>a.settimana))].sort();
-    const precedente=settimane.filter(w=>w<=sett).pop()||settimane.pop();
-    if(precedente&&precedente!==sett){
-      lezioniOggi=pdPlanning.filter(a=>a.giorno===nomeGiorno&&a.settimana===precedente);
-    }
-  }
 
   lezioniOggi.sort((a,b)=>(a.oraInizio||'').localeCompare(b.oraInizio||''));
 
