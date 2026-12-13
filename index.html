@@ -778,22 +778,31 @@ function apriWhatsApp(id){
   }
   const numeroPulito=numero.replace('+','');
 
-  const wk=fmtDate(currentWeekStart);
-  const assStud=db.assegnazioni.filter(a=>a.studenteId===id&&a.settimana===wk);
-  assStud.sort((a,b)=>{
-    const gi=GIORNI.indexOf(a.giorno)-GIORNI.indexOf(b.giorno);
-    if(gi!==0)return gi;
-    return a.oraInizio.localeCompare(b.oraInizio);
-  });
+  // Legge le LEZIONI registrate (non il planning). Settimana: quella in corso; sabato/domenica quella successiva.
+  const pad=n=>String(n).padStart(2,'0');
+  const isoLocale=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const oggi=new Date();oggi.setHours(12,0,0,0);
+  const dow=oggi.getDay();
+  const lun=new Date(oggi);lun.setDate(oggi.getDate()-(dow===0?6:dow-1)+((dow===0||dow===6)?7:0));
+  const dom=new Date(lun);dom.setDate(lun.getDate()+6);
+  const da=isoLocale(lun),a_=isoLocale(dom);
+  const escluse=['Annullata','Assente','Assente giustificata','Docente assente'];
+  const lezStud=(db.lezioni||[]).filter(l=>l.studenteId===id&&l.data>=da&&l.data<=a_&&!escluse.includes(l.stato));
+  const oraDi=l=>String(l.orario||'').split(/[–-]/)[0].trim();
+  lezStud.sort((x,y)=>x.data.localeCompare(y.data)||oraDi(x).localeCompare(oraDi(y)));
+  const norm=t=>String(t||'').toLowerCase().replace(/\s+/g,' ').trim();
+  const trovaDocente=nome=>{const n=norm(nome);return db.docenti.find(d=>norm(d.nome+' '+d.cognome)===n||norm(d.cognome+' '+d.nome)===n);};
+  const fmtGG=d=>{const dt=new Date(d+'T12:00:00');return `${GIORNI[(dt.getDay()+6)%7]} ${pad(dt.getDate())}/${pad(dt.getMonth()+1)}`;};
 
-  let testo=`Ciao! Ecco il planning di ${s.nome} per questa settimana:\n\n`;
-  if(!assStud.length){
-    testo+='Nessuna lezione pianificata per questa settimana.';
+  let testo=`Ciao! Ecco le lezioni di ${s.nome} dal ${pad(lun.getDate())}/${pad(lun.getMonth()+1)} al ${pad(dom.getDate())}/${pad(dom.getMonth()+1)}:\n\n`;
+  if(!lezStud.length){
+    testo+='Nessuna lezione registrata per questa settimana.';
   } else {
-    assStud.forEach(a=>{
-      const docObj=db.docenti.find(x=>(x.nome+' '+x.cognome)===a.docente);
+    lezStud.forEach(l=>{
+      const docObj=trovaDocente(l.docente);
       const meetLink=docObj&&docObj.linkMeet?` — ${docObj.linkMeet}`:'';
-      testo+=`${a.giorno} ${a.oraInizio}-${a.oraFine}: ${a.materia} (${a.docente})${meetLink}\n`;
+      const orario=String(l.orario||'').replace('–','-');
+      testo+=`${fmtGG(l.data)} ${orario}: ${l.materia} (${l.docente||'docente da definire'})${meetLink}\n`;
     });
   }
 
